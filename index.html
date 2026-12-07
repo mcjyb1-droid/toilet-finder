@@ -13,7 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","
 header{padding:10px 14px;background:var(--main);color:#fff;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 header h1{font-size:18px;margin:0 8px 0 0;white-space:nowrap}
 header form{display:flex;flex:1 1 260px;gap:6px}
-input,select,button{font:inherit;font-size:15px;border-radius:8px;border:1px solid var(--line);padding:9px 11px;min-height:42px}
+input,select,button{font:inherit;font-size:16px;border-radius:8px;border:1px solid var(--line);padding:9px 11px;min-height:42px}
 input{flex:1;background:#fff;color:#14212b}
 button{background:#fff;color:var(--main);font-weight:700;cursor:pointer;border:0;white-space:nowrap}
 button.ghost{background:transparent;color:#fff;border:1px solid #ffffff88}
@@ -203,7 +203,7 @@ $('me').onclick=()=>{ if(!navigator.geolocation){$('status').textContent='이 �
     if(meMarker) meMarker.remove(); meMarker=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map).bindTooltip('내 위치');
     map.setView(ll,16); load(...ll);},
    ()=>{$('status').textContent='위치 권한이 거부되었습니다. 장소 검색을 이용하세요';},{enableHighAccuracy:true,timeout:10000});};
-$('sf').onsubmit=async e=>{e.preventDefault(); const q=$('q').value.trim(); if(!q) return; $('status').textContent='장소 찾는 중…';
+$('sf').onsubmit=async e=>{e.preventDefault(); $('q').blur(); const q=$('q').value.trim(); if(!q) return; $('status').textContent='장소 찾는 중…';
   try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ko&q=${encodeURIComponent(q)}`);
     const j=await r.json(); if(!j.length){$('status').textContent='장소를 찾지 못했습니다';return;}
     map.setView([+j[0].lat,+j[0].lon],16); load(+j[0].lat,+j[0].lon);}catch{$('status').textContent='검색 서버 오류';}};
