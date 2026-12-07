@@ -38,7 +38,19 @@ dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere}
 .empty{padding:24px;color:var(--sub);text-align:center}
 footer{font-size:12px;color:var(--sub);padding:6px 14px;background:var(--card);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between}
 footer a{color:var(--sub)}
-@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:45vh minmax(0,1fr)}#list{border-left:0;border-top:1px solid var(--line)}}
+#status{display:block;padding:6px 14px;background:var(--card);border-bottom:1px solid var(--line);margin:0}
+@media(max-width:800px){
+  body{height:auto;display:block}
+  header{padding:8px 10px;gap:6px}header h1{font-size:16px;flex:1}
+  header form{order:3;flex-basis:100%}
+  .filters{flex-wrap:nowrap;overflow-x:auto;padding:6px 10px;gap:5px;-webkit-overflow-scrolling:touch}
+  .filters label{padding:4px 9px;font-size:13px}.filters input{width:16px;height:16px;margin:0}
+  #status{padding:5px 12px}
+  main{display:block}
+  #map{height:42vh}
+  #list{overflow:visible;border-left:0;border-top:1px solid var(--line)}
+  .item{margin:8px 8px}
+}
 </style>
 </head>
 <body>
@@ -54,8 +66,8 @@ footer a{color:var(--sub)}
   <label><input type="checkbox" id="fBaby"> 기저귀 교환대</label>
   <label><input type="checkbox" id="fWheel"> 휠체어</label>
   <label><input type="checkbox" id="fShop" checked> 상점·역 내 화장실 포함</label>
-  <span id="status">지도를 움직이거나 ‘내 위치’를 누르세요</span>
 </div>
+<div id="status">지도를 움직이거나 ‘내 위치’를 누르세요</div>
 <main><div id="map"></div><div id="list"><div class="empty">검색 결과가 여기에 표시됩니다.</div></div></main>
 <footer>
   <span>데이터: © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> 기여자 · 정보는 현장과 다를 수 있습니다</span>
