@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>세계 화장실 찾기</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f6f8f9;--card:#fff;--ink:#14212b;--sub:#5b6b78;--line:#dde4ea;--main:#0b6e7a;--free:#1f8a4c;--paid:#c2410c;--warn:#a16207}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1519;--card:#162127;--ink:#e6eef2;--sub:#93a5b1;--line:#253540;--main:#3fb5c2;--free:#4ccf84;--paid:#fb8c4f;--warn:#e7b84a}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{padding:10px 14px;background:var(--main);color:#fff;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header h1{font-size:18px;margin:0 8px 0 0;white-space:nowrap}
+header form{display:flex;flex:1 1 260px;gap:6px}
+input,select,button{font:inherit;font-size:15px;border-radius:8px;border:1px solid var(--line);padding:9px 11px;min-height:42px}
+input{flex:1;background:#fff;color:#14212b}
+button{background:#fff;color:var(--main);font-weight:700;cursor:pointer;border:0;white-space:nowrap}
+button.ghost{background:transparent;color:#fff;border:1px solid #ffffff88}
+.filters{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line);align-items:center}
+.filters label{display:flex;gap:5px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:20px;cursor:pointer;font-size:14px;white-space:nowrap}
+.filters select{min-height:34px;padding:4px 8px;background:var(--card);color:var(--ink)}
+#status{font-size:13px;color:var(--sub);margin-left:auto}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
+#map{min-height:300px}
+#list{overflow-y:auto;border-left:1px solid var(--line);background:var(--bg)}
+.item{background:var(--card);margin:8px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);cursor:pointer}
+.item.sel{outline:2px solid var(--main)}
+.item h3{margin:0 0 4px;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.item h3 small{color:var(--sub);font-weight:400;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.t{font-size:12.5px;padding:2px 8px;border-radius:12px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.t.free{color:var(--free);border-color:var(--free)}.t.paid{color:var(--paid);border-color:var(--paid)}
+.t.open{color:var(--free)}.t.closed{color:var(--paid)}.t.unk{color:var(--warn)}
+dl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:3px 8px;margin:8px 0 0;font-size:13.5px}
+dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere}
+.item a{color:var(--main);font-weight:700;font-size:14px}
+.empty{padding:24px;color:var(--sub);text-align:center}
+footer{font-size:12px;color:var(--sub);padding:6px 14px;background:var(--card);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between}
+footer a{color:var(--sub)}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:45vh minmax(0,1fr)}#list{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚻 세계 화장실 찾기</h1>
+  <form id="sf"><input id="q" placeholder="장소 검색 (예: 부여 정림사지, 鹿児島中央駅)" autocomplete="off"><button>검색</button></form>
+  <button class="ghost" id="me" type="button">📍 내 위치</button>
+</header>
+<div class="filters">
+  <select id="radius" aria-label="검색 반경"><option value="300">300m</option><option value="700" selected>700m</option><option value="1500">1.5km</option><option value="3000">3km</option></select>
+  <label><input type="checkbox" id="fFree"> 무료만</label>
+  <label><input type="checkbox" id="fOpen"> 지금 이용 가능</label>
+  <label><input type="checkbox" id="fBaby"> 기저귀 교환대</label>
+  <label><input type="checkbox" id="fWheel"> 휠체어</label>
+  <label><input type="checkbox" id="fShop" checked> 상점·역 내 화장실 포함</label>
+  <span id="status">지도를 움직이거나 ‘내 위치’를 누르세요</span>
+</div>
+<main><div id="map"></div><div id="list"><div class="empty">검색 결과가 여기에 표시됩니다.</div></div></main>
+<footer>
+  <span>데이터: © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> 기여자 · 정보는 현장과 다를 수 있습니다</span>
+  <span>Code &amp; Design by 전영배(mcjyb@cne.go.kr)</span>
+</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+if(!window.L){document.getElementById('map').innerHTML='<div class="empty">지도 라이브러리를 불러오지 못했습니다.<br>미리보기 화면에서는 외부 접속이 막혀 있습니다. Safari·Chrome 같은 브라우저에서 https 주소로 열어 주세요.</div>';document.getElementById('status').textContent='브라우저에서 열어야 작동합니다';}
+else{
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+const $=id=>document.getElementById(id);
+const map=L.map('map').setView([36.2756,126.9098],15); // 기본: 부여
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+let data=[],center=null,meMarker=null,selId=null;
+
+/* ---------- 유틸 ---------- */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function dist(a,b){const R=6371e3,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r;
+  const h=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+const fmtD=m=>m<1000?Math.round(m)+'m':(m/1000).toFixed(1)+'km';
+const yn=v=>v==='yes'?'있음':v==='no'?'없음':v==='limited'?'일부 가능':v||null;
+
+/* ---------- 영업시간(opening_hours) 간이 해석 ---------- */
+const DAYS=['Su','Mo','Tu','We','Th','Fr','Sa'];
+function dayIn(spec,d){ if(!spec) return true;
+  return spec.split(',').some(p=>{const [a,b]=p.trim().split('-');const ia=DAYS.indexOf(a);if(ia<0)return false;
+    if(!b) return ia===d; const ib=DAYS.indexOf(b); return ia<=ib? d>=ia&&d<=ib : d>=ia||d<=ib;});}
+function toMin(t){const [h,m]=t.split(':').map(Number);return h*60+(m||0);}
+function isOpen(oh,now=new Date()){
+  if(!oh) return null; oh=oh.trim(); if(oh==='24/7') return true;
+  const d=now.getDay(),m=now.getHours()*60+now.getMinutes(); let res=null,understood=false;
+  for(let rule of oh.split(';')){rule=rule.trim(); if(!rule) continue;
+    const mt=rule.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?)+)?\s*(.*)$/);
+    if(!mt) return null; const days=mt[1]?mt[1].replace(/,$/,''):null, times=mt[2].trim();
+    if(/^PH/.test(rule)) continue;
+    if(times==='off'||times==='closed'){understood=true; if(dayIn(days,d)) res=false; continue;}
+    const ranges=times.split(',').map(s=>s.trim()); if(!ranges.every(r=>/^\d{1,2}:\d{2}-\d{1,2}:\d{2}\+?$/.test(r))) return null;
+    understood=true; const prev=(d+6)%7;
+    if(dayIn(days,d)) res=ranges.some(r=>{const [a,b]=r.replace('+','').split('-').map(toMin);return b>a? m>=a&&m<b : m>=a;});
+    if(!res&&dayIn(days,prev)) if(ranges.some(r=>{const [a,b]=r.replace('+','').split('-').map(toMin);return b<=a&&m<b;})) res=true;
+  }
+  return understood?(res??false):null;
+}
+
+/* ---------- 데이터 정리 ---------- */
+function parse(el){
+  const t=el.tags||{}, lat=el.lat??el.center?.lat, lon=el.lon??el.center?.lon;
+  const isToilet=t.amenity==='toilets';
+  const fee=isToilet? t.fee : (t['toilets:fee']??t.fee);
+  const num=k=>{const v=t[k];return v&&/^\d+$/.test(v)?+v:null;};
+  const male=num('toilets:male')??num('male'), female=num('toilets:female')??num('female'), unisexN=num('toilets:unisex')??num('unisex');
+  const total=num('toilets:number')??num('capacity');
+  const sexes=[]; if(t.male==='yes'||male) sexes.push('남성'); if(t.female==='yes'||female) sexes.push('여성'); if(t.unisex==='yes'||unisexN) sexes.push('남녀공용');
+  const baby=t.changing_table??t['toilets:changing_table']??(t.diaper==='yes'?'yes':t.diaper==='no'?'no':undefined);
+  const name=t['name:ko']||t.name||(isToilet?'공중화장실':`${t.name||t.brand||'시설'} 내 화장실`);
+  const kind=isToilet?'공중화장실':({fuel:'주유소',cafe:'카페',restaurant:'식당',fast_food:'패스트푸드',pub:'펍',bar:'바',library:'도서관',townhall:'관공서'}[t.amenity]||(t.shop?'상점':t.railway||t.public_transport?'역/정류장':'시설'));
+  return {id:el.type+el.id,lat,lon,t,isToilet,name,kind,fee,charge:t.charge||t['toilets:charge'],
+    male,female,unisexN,total,sexes,baby,babyLoc:t['changing_table:location'],
+    oh:t.opening_hours||t['toilets:opening_hours'],open:isOpen(t.opening_hours||t['toilets:opening_hours']),
+    wheel:t.wheelchair??t['toilets:wheelchair'],access:t.access??t['toilets:access'],
+    disposal:t['toilets:disposal'],position:t['toilets:position'],handwash:t['toilets:handwashing']??t.handwashing,
+    paper:t['toilets:paper_supplied']??t.toilet_paper,operator:t.operator,level:t.level,desc:t.description||t.note,
+    d:center?dist(center,[lat,lon]):0};
+}
+
+/* ---------- Overpass 조회 ---------- */
+async function load(lat,lon){
+  center=[lat,lon]; const r=+$('radius').value;
+  const extra=$('fShop').checked?`nwr["toilets"="yes"](around:${r},${lat},${lon});`:'';
+  const q=`[out:json][timeout:25];(nwr["amenity"="toilets"](around:${r},${lat},${lon});${extra});out center tags;`;
+  $('status').textContent='불러오는 중…';
+  for(const url of OVERPASS){
+    try{const res=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+      if(!res.ok) throw 0; const j=await res.json();
+      data=j.elements.map(parse).filter(x=>x.lat!=null).sort((a,b)=>a.d-b.d); render(); return;}catch(e){}
+  }
+  $('status').textContent='데이터 서버 응답 없음 — 잠시 후 다시 시도하세요';
+}
+
+/* ---------- 화면 ---------- */
+function feeTag(x){ if(x.fee==='no') return '<span class="t free">무료</span>';
+  if(x.fee==='yes') return `<span class="t paid">유료${x.charge?' · '+esc(x.charge):''}</span>`;
+  if(x.fee) return `<span class="t unk">요금: ${esc(x.fee)}</span>`; return '<span class="t unk">요금 정보 없음</span>';}
+function openTag(x){ if(x.open===true) return '<span class="t open">● 지금 이용 가능</span>';
+  if(x.open===false) return '<span class="t closed">● 지금 닫힘</span>';
+  return x.oh?'<span class="t unk">시간 확인 필요</span>':'<span class="t unk">시간 정보 없음</span>';}
+function counts(x){const p=[]; if(x.male!=null)p.push(`남 ${x.male}칸`); if(x.female!=null)p.push(`여 ${x.female}칸`);
+  if(x.unisexN!=null)p.push(`공용 ${x.unisexN}칸`); if(x.total!=null)p.push(`총 ${x.total}`); return p.join(' · ')||null;}
+function card(x){
+  const rows=[['구분',x.kind],['이용 대상',x.sexes.join(', ')||null],['변기 수',counts(x)],['이용 시간',x.oh],
+    ['기저귀 교환대',yn(x.baby)?yn(x.baby)+(x.babyLoc?` (${({female_toilet:'여자화장실',male_toilet:'남자화장실',unisex_toilet:'공용화장실',dedicated_room:'별도 공간',wheelchair_toilet:'장애인화장실'}[x.babyLoc]||x.babyLoc)})`:''):null],
+    ['휠체어',yn(x.wheel)],['이용 조건',{yes:'누구나',customers:'고객만',permissive:'허용',private:'비공개',no:'불가'}[x.access]||x.access],
+    ['세면대',yn(x.handwash)],['화장지',yn(x.paper)],['변기 형태',x.position&&x.position.replace('seated','좌변기').replace('squat','쪼그려식').replace('urinal','소변기')],
+    ['층',x.level],['관리',x.operator],['메모',x.desc]].filter(r=>r[1]);
+  return `<div class="item${x.id===selId?' sel':''}" data-id="${x.id}">
+   <h3>${esc(x.name)}<small>${fmtD(x.d)}</small></h3>
+   <div class="tags">${feeTag(x)}${openTag(x)}${x.baby==='yes'?'<span class="t">👶 기저귀대</span>':''}${x.wheel==='yes'?'<span class="t">♿</span>':''}</div>
+   <dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>
+   <p style="margin:8px 0 0"><a href="https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}&travelmode=walking" target="_blank">길찾기 →</a>
+   &nbsp; <a href="https://www.openstreetmap.org/${x.id.replace(/(\D+)(\d+)/,'$1/$2')}" target="_blank" style="font-weight:400">원본 데이터</a></p></div>`;
+}
+function filtered(){return data.filter(x=>(!$('fFree').checked||x.fee==='no')&&(!$('fOpen').checked||x.open===true)
+  &&(!$('fBaby').checked||x.baby==='yes')&&(!$('fWheel').checked||x.wheel==='yes'||x.wheel==='limited'));}
+function render(){
+  const list=filtered(); layer.clearLayers();
+  list.forEach(x=>{const c=x.fee==='no'?'#1f8a4c':x.fee==='yes'?'#c2410c':'#6b7a86';
+    L.circleMarker([x.lat,x.lon],{radius:x.isToilet?9:7,color:'#fff',weight:2,fillColor:c,fillOpacity:.95})
+     .bindTooltip(`${x.name} · ${fmtD(x.d)}`).on('click',()=>select(x.id,true)).addTo(layer);});
+  $('list').innerHTML=list.length?list.map(card).join(''):'<div class="empty">조건에 맞는 화장실이 없습니다. 반경을 넓히거나 필터를 줄여 보세요.</div>';
+  $('status').textContent=`${list.length}곳 (전체 ${data.length}곳) · 초록=무료, 주황=유료, 회색=요금 미상`;
+}
+function select(id,scroll){selId=id; const x=data.find(d=>d.id===id); render();
+  const el=document.querySelector(`[data-id="${id}"]`); if(el&&scroll) el.scrollIntoView({behavior:'smooth',block:'start'});
+  if(x&&!scroll) map.panTo([x.lat,x.lon]);}
+$('list').addEventListener('click',e=>{const it=e.target.closest('.item'); if(it&&e.target.tagName!=='A') select(it.dataset.id,false);});
+['fFree','fOpen','fBaby','fWheel'].forEach(id=>$(id).addEventListener('change',render));
+['radius','fShop'].forEach(id=>$(id).addEventListener('change',()=>{const c=map.getCenter();load(c.lat,c.lng);}));
+
+/* ---------- 위치 / 검색 ---------- */
+$('me').onclick=()=>{ if(!navigator.geolocation){$('status').textContent='이 브라우저는 위치 기능을 지원하지 않습니다';return;}
+  $('status').textContent='위치 확인 중…';
+  navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
+    if(meMarker) meMarker.remove(); meMarker=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map).bindTooltip('내 위치');
+    map.setView(ll,16); load(...ll);},
+   ()=>{$('status').textContent='위치 권한이 거부되었습니다. 장소 검색을 이용하세요';},{enableHighAccuracy:true,timeout:10000});};
+$('sf').onsubmit=async e=>{e.preventDefault(); const q=$('q').value.trim(); if(!q) return; $('status').textContent='장소 찾는 중…';
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ko&q=${encodeURIComponent(q)}`);
+    const j=await r.json(); if(!j.length){$('status').textContent='장소를 찾지 못했습니다';return;}
+    map.setView([+j[0].lat,+j[0].lon],16); load(+j[0].lat,+j[0].lon);}catch{$('status').textContent='검색 서버 오류';}};
+let tm; map.on('moveend',()=>{clearTimeout(tm); tm=setTimeout(()=>{const c=map.getCenter(); if(!center||dist(center,[c.lat,c.lng])>+$('radius').value*0.6) load(c.lat,c.lng);},700);});
+const c0=map.getCenter(); load(c0.lat,c0.lng);
+}
+</script>
+</body>
+</html>
