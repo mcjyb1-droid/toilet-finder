@@ -168,7 +168,7 @@ function counts(x){const p=[]; if(x.male!=null)p.push(`남 ${x.male}칸`); if(x.
   if(x.unisexN!=null)p.push(`공용 ${x.unisexN}칸`); if(x.total!=null)p.push(`총 ${x.total}`); return p.join(' · ')||null;}
 function card(x){
   const rows=[['구분',x.kind],['이용 대상',x.sexes.join(', ')||null],['변기 수',counts(x)],['이용 시간',x.oh],
-    ['기저귀 교환대',yn(x.baby)?yn(x.baby)+(x.babyLoc?` (${({female_toilet:'여자화장실',male_toilet:'남자화장실',unisex_toilet:'공용화장실',dedicated_room:'별도 공간',wheelchair_toilet:'장애인화장실'}[x.babyLoc]||x.babyLoc)})`:''):null],
+    ['기저귀 교환대',yn(x.baby)?yn(x.baby)+(x.babyLoc?` (${x.babyLoc.split(';').map(v=>({female_toilet:'여자화장실',male_toilet:'남자화장실',unisex_toilet:'공용화장실',dedicated_room:'별도 공간',wheelchair_toilet:'장애인화장실',room:'별도 공간',sales_area:'매장 안'}[v.trim()]||v.trim())).join(', ')})`:''):null],
     ['휠체어',yn(x.wheel)],['이용 조건',{yes:'누구나',customers:'고객만',permissive:'허용',private:'비공개',no:'불가'}[x.access]||x.access],
     ['세면대',yn(x.handwash)],['화장지',yn(x.paper)],['변기 형태',x.position&&x.position.replace('seated','좌변기').replace('squat','쪼그려식').replace('urinal','소변기')],
     ['층',x.level],['관리',x.operator],['메모',x.desc]].filter(r=>r[1]);
